@@ -1,7 +1,7 @@
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_URL as string | undefined
   if (configured !== undefined && configured !== '') return configured.replace(/\/$/, '')
-  return import.meta.env.PROD ? '' : 'http://localhost:4000'
+  return ''
 }
 
 export class ApiError extends Error {
