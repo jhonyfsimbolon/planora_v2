@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  admin
+  manager
+  member
+}
+
+enum TaskStatus {
+  to_do
+  in_progress
+  in_review
+  done
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+  critical
+}
+
+enum IssueType {
+  epic
+  story
+  task
+  bug
+  spike
+}
+
+enum SprintStatus {
+  planned
+  active
+  completed
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  name               String
+  email              String   @unique
+  passwordHash       String
+  role               UserRole @default(member)
+  isActive           Boolean  @default(true)
+  mustChangePassword Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Project {
+  id                 String   @id @default(cuid())
+  name               String
+  keyPrefix          String   @unique
+  description        String   @default("")
+  color              String   @default("#6c5ce7")
+  wipLimitInProgress Int?
+  wipLimitInReview   Int?
+  createdAt          DateTime @default(now())
+  sprints            Sprint[]
+  tasks              Task[]
+
+  @@map("projects")
+}
+
+model Sprint {
+  id                 String       @id @default(cuid())
+  projectId          String
+  name               String
+  goal               String       @default("")
+  status             SprintStatus @default(planned)
+  startDate          DateTime?
+  endDate            DateTime?
+  retrospectiveNotes String       @default("")
+  completedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  project            Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks              Task[]
+
+  @@index([projectId])
+  @@map("sprints")
+}
+
+model Task {
+  id            String          @id @default(cuid())
+  taskKey       String          @unique
+  title         String
+  description   String          @default("")
+  projectId     String
+  sprintId      String?
+  ownerId       String?
+  issueType     IssueType       @default(task)
+  storyPoints   Int?
+  rank          Int             @default(0)
+  priority      TaskPriority    @default(medium)
+  status        TaskStatus      @default(to_do)
+  dueDate       DateTime?
+  estimateHours Float?
+  labels        String[]
+  watchers      String[]
+  dependencies  String[]
+  createdAt     DateTime        @default(now())
+  startedAt     DateTime?
+  completedAt   DateTime?
+  importBatchId String?
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprint        Sprint?         @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  statusHistory StatusHistory[]
+  comments      TaskComment[]
+  attachments   Attachment[]
+  checklist     ChecklistItem[]
+  activities    ActivityEvent[]
+  importBatch   ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([sprintId])
+  @@index([ownerId])
+  @@map("tasks")
+}
+
+model StatusHistory {
+  id     String     @id @default(cuid())
+  taskId String
+  status TaskStatus
+  at     DateTime   @default(now())
+  task   Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_status_history")
+}
+
+model ImportBatch {
+  id           String    @id @default(cuid())
+  filename     String
+  uploader     String
+  success      Int       @default(0)
+  failed       Int       @default(0)
+  createdAt    DateTime  @default(now())
+  rolledBackBy String?
+  rolledBackAt DateTime?
+  tasks        Task[]
+
+  @@map("import_batches")
+}
+
+model TaskComment {
+  id         String   @id @default(cuid())
+  taskId     String
+  authorId   String
+  authorName String
+  text       String
+  createdAt  DateTime @default(now())
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_comments")
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  taskId     String
+  name       String
+  type       String
+  size       Int
+  dataUrl    String
+  uploadedBy String
+  createdAt  DateTime @default(now())
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_attachments")
+}
+
+model ChecklistItem {
+  id     String  @id @default(cuid())
+  taskId String
+  text   String
+  done   Boolean @default(false)
+  task   Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_checklist")
+}
+
+model ActivityEvent {
+  id     String   @id @default(cuid())
+  taskId String
+  field  String
+  from   String
+  to     String
+  actor  String
+  at     DateTime @default(now())
+  task   Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_activity")
+}
